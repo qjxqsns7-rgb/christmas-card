@@ -1,0 +1,17 @@
+{
+  "name": "christmas-particle-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D particle Christmas tree greeting card",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
