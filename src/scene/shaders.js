@@ -119,7 +119,8 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     float sizeScale = 1.0 + twinkle * (aKind > 1.5 ? 0.32 : 0.16) + vBoost * 0.55;
     float scatterBoost = mix(1.18, 1.0, ease);
     float projected = aSize * sizeScale * scatterBoost * uPixelRatio * (195.0 / max(-mvPosition.z, 1.6));
-    gl_PointSize = clamp(projected, 1.35, 68.0);
+    float maxPt = aKind > 4.5 ? 128.0 : 40.0;
+    gl_PointSize = clamp(projected, 1.35, maxPt);
   }
 `;
 
@@ -132,27 +133,37 @@ export const TREE_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 uv = gl_PointCoord - 0.5;
-    float r = length(uv);
-    if (r > 0.5) discard;
+    float r2 = dot(uv, uv);
+    if (r2 > 0.25) discard;
 
-    // Soft circular core + atmospheric halo
-    float core = exp(-r * r * 30.0);
-    float halo = exp(-r * r * 8.5) * 0.52;
-    float edge = 1.0 - smoothstep(0.06, 0.5, r);
-    float intensity = (core + halo) * edge;
+    float r = sqrt(r2);
+    float q = clamp(1.0 - r * 2.0, 0.0, 1.0);
+    float q2 = q * q;
+    float q4 = q2 * q2;
+
+    float core = q4 * q2;
+    float halo = q2 * 0.52;
+    float intensity = core + halo;
 
     // 4-point diffraction star flare for ornaments, garland sparkles, and crown star
     if (vKind >= 0.8 && vKind < 3.5) {
-      float crossH = exp(-abs(uv.y) * 28.0) * exp(-abs(uv.x) * 6.0);
-      float crossV = exp(-abs(uv.x) * 28.0) * exp(-abs(uv.y) * 6.0);
-      float flareStrength = (vKind >= 1.8 ? 0.78 : 0.42) * (0.45 + 0.55 * vTwinkle + vBoost * 0.5);
-      intensity += (crossH + crossV) * flareStrength * edge;
+      float ax = max(0.0, 1.0 - abs(uv.x) * 2.1);
+      float ay = max(0.0, 1.0 - abs(uv.y) * 2.1);
+      float sy = max(0.0, 1.0 - abs(uv.y) * 8.5);
+      float sx = max(0.0, 1.0 - abs(uv.x) * 8.5);
+      float crossH = sy * sy * sy * ax * ax;
+      float crossV = sx * sx * sx * ay * ay;
+      float flareStrength = (vKind >= 1.8 ? 0.95 : 0.44) * (0.45 + 0.55 * vTwinkle + vBoost * 0.5);
+      intensity += (crossH + crossV) * flareStrength;
+    } else if (vKind >= 4.5) {
+      // Soft volumetric atmospheric glow around spine and star crown
+      intensity = q4 * 0.24;
     } else if (vKind >= 3.5) {
       // Silky snow pedestal bokeh
-      intensity = pow(1.0 - smoothstep(0.0, 0.5, r), 1.85) * 0.65;
+      intensity = q2 * q * 0.58;
     }
 
-    vec3 finalCol = mix(vColor, vec3(1.0), clamp(core * 0.55 + vBoost * 0.25, 0.0, 0.72));
+    vec3 finalCol = mix(vColor, vec3(1.0), clamp(core * 0.58 + vBoost * 0.28, 0.0, 0.78));
     float alpha = clamp(intensity * vAlpha, 0.0, 1.0);
     gl_FragColor = vec4(finalCol, alpha);
   }
@@ -208,12 +219,12 @@ export const SNOW_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 uv = gl_PointCoord - 0.5;
-    float r = length(uv);
-    if (r > 0.5) discard;
+    float r2 = dot(uv, uv);
+    if (r2 > 0.25) discard;
 
-    float glow = vDepth < 0.35
-      ? exp(-r * r * 24.0) * (1.0 - smoothstep(0.05, 0.5, r))
-      : pow(1.0 - smoothstep(0.0, 0.5, r), 1.6);
+    float q = clamp(1.0 - sqrt(r2) * 2.0, 0.0, 1.0);
+    float q2 = q * q;
+    float glow = vDepth < 0.35 ? q2 * q2 : q2;
 
     gl_FragColor = vec4(vColor, glow * vAlpha);
   }
@@ -247,15 +258,20 @@ export const FIREWORK_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     if (vAlpha <= 0.005) discard;
     vec2 uv = gl_PointCoord - 0.5;
-    float r = length(uv);
-    if (r > 0.5) discard;
+    float r2 = dot(uv, uv);
+    if (r2 > 0.25) discard;
 
-    float core = exp(-r * r * 26.0);
-    float edge = 1.0 - smoothstep(0.05, 0.5, r);
-    float flare = (exp(-abs(uv.x) * 24.0) * exp(-abs(uv.y) * 7.0) + exp(-abs(uv.y) * 24.0) * exp(-abs(uv.x) * 7.0)) * 0.45;
-    float intensity = (core + flare) * edge;
+    float q = clamp(1.0 - sqrt(r2) * 2.0, 0.0, 1.0);
+    float q2 = q * q;
+    float core = q2 * q2;
+    float ax = max(0.0, 1.0 - abs(uv.x) * 2.2);
+    float ay = max(0.0, 1.0 - abs(uv.y) * 2.2);
+    float sy = max(0.0, 1.0 - abs(uv.y) * 8.0);
+    float sx = max(0.0, 1.0 - abs(uv.x) * 8.0);
+    float flare = (sy * sy * sy * ax * ax + sx * sx * sx * ay * ay) * 0.45;
+    float intensity = core + q2 * 0.35 + flare;
 
-    vec3 col = mix(vColor, vec3(1.0), core * 0.5);
+    vec3 col = mix(vColor, vec3(1.0), core * 0.52);
     gl_FragColor = vec4(col, clamp(intensity * vAlpha, 0.0, 1.0));
   }
 `;

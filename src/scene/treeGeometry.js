@@ -18,13 +18,14 @@ function getTreeEnvelopeRadius(h) {
 export function createTreeParticleData(theme) {
   const rand = createRng(20261225);
 
-  const foliageCount = 15200;
-  const trunkCount = 680;
-  const ribbonCount = 2800;
-  const ornamentCount = 240;
-  const ornamentHaloCount = ornamentCount * 3;
-  const starCount = 860;
-  const groundCount = 2400;
+  const foliageCount = 9600;
+  const trunkCount = 420;
+  const ribbonCount = 1900;
+  const ornamentCount = 200;
+  const ornamentHaloCount = ornamentCount * 2;
+  const starCount = 620;
+  const groundCount = 1400;
+  const auraCount = 24;
 
   const total =
     foliageCount +
@@ -33,7 +34,8 @@ export function createTreeParticleData(theme) {
     ornamentCount +
     ornamentHaloCount +
     starCount +
-    groundCount;
+    groundCount +
+    auraCount;
 
   const positions = new Float32Array(total * 3);
   const scatterPositions = new Float32Array(total * 3);
@@ -144,7 +146,7 @@ export function createTreeParticleData(theme) {
       aux = radialFrac / 0.58;
     }
 
-    const size = tag === 2 ? 0.14 + rand() * 0.12 : 0.11 + rand() * 0.11;
+    const size = tag === 2 ? 0.17 + rand() * 0.14 : 0.14 + rand() * 0.13;
     pushParticle({
       x,
       y,
@@ -197,7 +199,7 @@ export function createTreeParticleData(theme) {
       x,
       y,
       z,
-      size: isDust ? 0.11 + rand() * 0.1 : 0.19 + rand() * 0.12,
+      size: isDust ? 0.14 + rand() * 0.12 : 0.24 + rand() * 0.14,
       kind: 1,
       order: 0.08 + h * 0.85,
       tag: 4,
@@ -219,22 +221,22 @@ export function createTreeParticleData(theme) {
       x,
       y,
       z,
-      size: 0.44 + rand() * 0.18,
+      size: 0.54 + rand() * 0.2,
       kind: 2,
       order: 0.1 + h * 0.84,
       tag: 5,
       aux: colorSlot,
     });
 
-    // Subtle 3-dot twinkle halo around each bauble
-    for (let k = 0; k < 3; k++) {
-      const a = (k * Math.PI * 2) / 3 + rand() * 0.8;
+    // Subtle 2-dot twinkle halo around each bauble
+    for (let k = 0; k < 2; k++) {
+      const a = k * Math.PI + rand() * 0.9;
       const d = 0.08 + rand() * 0.07;
       pushParticle({
         x: x + Math.cos(a) * d,
         y: y + (rand() - 0.5) * 0.1,
         z: z + Math.sin(a) * d,
-        size: 0.15 + rand() * 0.08,
+        size: 0.18 + rand() * 0.09,
         kind: 1,
         order: 0.1 + h * 0.84,
         tag: 5,
@@ -337,10 +339,28 @@ export function createTreeParticleData(theme) {
       x,
       y,
       z,
-      size: 0.18 + rand() * 0.22,
+      size: 0.2 + rand() * 0.22,
       kind: 4,
       order: 0.01 + Math.min(r / 5.5, 1.0) * 0.08,
       tag: rand() < 0.42 ? 9 : 8,
+      aux: rand(),
+    });
+  }
+
+  // 7. Lightweight Volumetric Inner Spine & Star Crown Glow Aura (24 soft points, zero multi-pass bloom needed)
+  for (let i = 0; i < auraCount; i++) {
+    const isStarAura = i >= auraCount - 4;
+    const h = isStarAura ? 1.0 : i / (auraCount - 5);
+    const y = isStarAura ? starCenterY : -3.1 + h * 7.4;
+    const auraSize = isStarAura ? 2.8 + rand() * 1.1 : (2.6 - h * 1.45);
+    pushParticle({
+      x: (rand() - 0.5) * 0.18,
+      y,
+      z: (rand() - 0.5) * 0.18,
+      size: auraSize,
+      kind: 5,
+      order: isStarAura ? 0.96 : 0.1 + h * 0.82,
+      tag: isStarAura ? 7 : (i % 2 === 0 ? 8 : 9),
       aux: rand(),
     });
   }
@@ -442,8 +462,8 @@ export function applyThemeToTreeGeometry(geometry, theme) {
 
 export function createSnowAndStarsGeometry(theme) {
   const rand = createRng(12252026);
-  const starCount = 720;
-  const snowCount = 1150;
+  const starCount = 520;
+  const snowCount = 780;
   const total = starCount + snowCount;
 
   const positions = new Float32Array(total * 3);

@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   TREE_VERTEX_SHADER,
   TREE_FRAGMENT_SHADER,
@@ -46,7 +42,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 class FireworkPool {
-  constructor(maxParticles = 2400) {
+  constructor(maxParticles = 960) {
     this.max = maxParticles;
     this.positions = new Float32Array(maxParticles * 3);
     this.velocities = new Float32Array(maxParticles * 3);
@@ -66,7 +62,7 @@ class FireworkPool {
 
     this.material = new THREE.ShaderMaterial({
       uniforms: {
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) },
       },
       vertexShader: FIREWORK_VERTEX_SHADER,
       fragmentShader: FIREWORK_FRAGMENT_SHADER,
@@ -79,7 +75,7 @@ class FireworkPool {
     this.points.frustumCulled = false;
   }
 
-  spawnBurst(origin, paletteColors, count = 220, speedScale = 1.0) {
+  spawnBurst(origin, paletteColors, count = 140, speedScale = 1.0) {
     const colObjs = paletteColors.map((hex) => new THREE.Color(hex));
     for (let i = 0; i < count; i++) {
       const idx = this.cursor;
@@ -102,12 +98,14 @@ class FireworkPool {
       this.colors[idx * 3 + 1] = c.g;
       this.colors[idx * 3 + 2] = c.b;
 
-      this.sizes[idx] = 0.16 + Math.random() * 0.18;
+      this.sizes[idx] = 0.2 + Math.random() * 0.2;
       this.alphas[idx] = 1.0;
       this.ages[idx] = 0.001;
       this.lifetimes[idx] = 1.9 + Math.random() * 1.15;
     }
     this.activeCount = this.max;
+    this.geometry.getAttribute('aColor').needsUpdate = true;
+    this.geometry.getAttribute('aSize').needsUpdate = true;
   }
 
   update(dt) {
@@ -143,7 +141,7 @@ class FireworkPool {
 
       const progress = this.ages[i] / life;
       // Sharp fade near end with slight shimmer
-      this.alphas[i] = Math.pow(1.0 - progress, 1.45) * (0.78 + 0.22 * Math.sin(this.ages[i] * 28.0 + i));
+      this.alphas[i] = Math.pow(1.0 - progress, 1.45) * (0.78 + 0.22 * Math.sin(this.ages[i] * 20.0 + i));
     }
 
     if (!anyAlive) {
@@ -152,8 +150,6 @@ class FireworkPool {
 
     this.geometry.getAttribute('position').needsUpdate = true;
     this.geometry.getAttribute('aAlpha').needsUpdate = true;
-    this.geometry.getAttribute('aColor').needsUpdate = true;
-    this.geometry.getAttribute('aSize').needsUpdate = true;
   }
 
   dispose() {
@@ -188,6 +184,12 @@ export class ChristmasScene {
     this.raycaster = new THREE.Raycaster();
     this.interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     this.mouseWorld = new THREE.Vector3(0, 0.5, 0);
+    this._tmpCamDir = new THREE.Vector3();
+    this._tmpHit = new THREE.Vector3();
+    this._planeOrigin = new THREE.Vector3(0, 0.4, 0);
+    this._fpsFrames = 0;
+    this._fpsTime = 0;
+    this._lowFpsAdjusted = false;
     this.pendingTimers = [];
     this._assembleWaveTimer = null;
 
@@ -200,41 +202,23 @@ export class ChristmasScene {
   }
 
   _initRenderer() {
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
       alpha: false,
     });
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
 
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 120);
     this.camera.position.set(0, 1.35, 13.8);
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.setPixelRatio(this.pixelRatio);
-    this.composer.setSize(window.innerWidth, window.innerHeight);
-
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(this.renderPass);
-
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.66, // subtle rich bloom strength
-      0.48, // soft halo radius
-      0.18  // luminance threshold
-    );
-    this.composer.addPass(this.bloomPass);
-
-    this.outputPass = new OutputPass();
-    this.composer.addPass(this.outputPass);
   }
 
   _initScene() {
@@ -293,7 +277,7 @@ export class ChristmasScene {
     this.scene.add(this.snowPoints);
 
     // 4. Celebratory Wish Fireworks Pool
-    this.fireworks = new FireworkPool(2400);
+    this.fireworks = new FireworkPool(960);
     this.scene.add(this.fireworks.points);
   }
 
@@ -325,25 +309,28 @@ export class ChristmasScene {
     this.controls.addEventListener('end', this._onControlsEnd);
   }
 
+  _applyPixelRatio(pr) {
+    this.pixelRatio = pr;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setSize(w, h, false);
+    this.treeMat.uniforms.uPixelRatio.value = this.pixelRatio;
+    this.snowMat.uniforms.uPixelRatio.value = this.pixelRatio;
+    this.fireworks.material.uniforms.uPixelRatio.value = this.pixelRatio;
+  }
+
   _bindEvents() {
     this._onResize = () => {
       if (this.disposed) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const maxPr = this._lowFpsAdjusted ? 1.0 : 1.5;
+      const pr = Math.min(window.devicePixelRatio || 1, maxPr);
 
       this.camera.aspect = w / Math.max(h, 1);
       this.camera.updateProjectionMatrix();
-
-      this.renderer.setPixelRatio(this.pixelRatio);
-      this.renderer.setSize(w, h, false);
-      this.composer.setPixelRatio(this.pixelRatio);
-      this.composer.setSize(w, h);
-      this.bloomPass.resolution.set(w, h);
-
-      this.treeMat.uniforms.uPixelRatio.value = this.pixelRatio;
-      this.snowMat.uniforms.uPixelRatio.value = this.pixelRatio;
-      this.fireworks.material.uniforms.uPixelRatio.value = this.pixelRatio;
+      this._applyPixelRatio(pr);
 
       this._updateResponsiveCamera();
     };
@@ -438,15 +425,15 @@ export class ChristmasScene {
       ...this.theme.ornaments.slice(0, 3),
     ];
 
-    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 210, 0.95);
+    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 140, 0.95);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 230, 1.0);
+        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 150, 1.0);
       }
     }, 360);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 260, 1.08);
+        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 170, 1.08);
       }
     }, 760);
   }
@@ -457,13 +444,11 @@ export class ChristmasScene {
   }
 
   _updateInteractionPlane() {
-    const camDir = new THREE.Vector3();
-    this.camera.getWorldDirection(camDir);
-    this.interactionPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new THREE.Vector3(0, 0.4, 0));
+    this.camera.getWorldDirection(this._tmpCamDir);
+    this.interactionPlane.setFromNormalAndCoplanarPoint(this._tmpCamDir.negate(), this._planeOrigin);
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-    const hit = new THREE.Vector3();
-    if (this.raycaster.ray.intersectPlane(this.interactionPlane, hit)) {
-      this.mouseWorld.lerp(hit, 0.22);
+    if (this.raycaster.ray.intersectPlane(this.interactionPlane, this._tmpHit)) {
+      this.mouseWorld.lerp(this._tmpHit, 0.22);
     }
   }
 
@@ -473,6 +458,22 @@ export class ChristmasScene {
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
+
+    // Adaptive pixel-ratio guard: step down to 1.0 if device renders below 34 FPS
+    if (!this._lowFpsAdjusted && this.pixelRatio > 1.05) {
+      this._fpsFrames += 1;
+      this._fpsTime += dt;
+      if (this._fpsTime >= 1.5) {
+        const avgFps = this._fpsFrames / this._fpsTime;
+        if (avgFps < 34) {
+          this._lowFpsAdjusted = true;
+          this._applyPixelRatio(1.0);
+        } else {
+          this._fpsFrames = 0;
+          this._fpsTime = 0;
+        }
+      }
+    }
 
     // Smooth time-based cubic ease-in-out morph interpolation
     if (this.state.morphActive) {
@@ -519,14 +520,14 @@ export class ChristmasScene {
 
     // Pass dt so autoRotate speed stays consistent on 120Hz/144Hz/240Hz displays
     this.controls.update(dt);
-    this.composer.render();
+    this.renderer.render(this.scene, this.camera);
   };
 
   /**
    * Renders a fresh frame synchronously and composites a high-res keepsake postcard PNG.
    */
   capturePostcard(cardConfig) {
-    this.composer.render();
+    this.renderer.render(this.scene, this.camera);
     const glCanvas = this.renderer.domElement;
     const width = glCanvas.width;
     const height = glCanvas.height;
@@ -655,7 +656,6 @@ export class ChristmasScene {
     this.skyMesh.geometry.dispose();
     this.skyMat.dispose();
     this.fireworks.dispose();
-    this.composer.dispose();
     this.renderer.dispose();
   }
 }
