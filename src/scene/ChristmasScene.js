@@ -216,13 +216,13 @@ export class ChristmasScene {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.24;
 
     this.scene = new THREE.Scene();
 
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 120);
-    this.camera.position.set(0, 1.35, 13.8);
+    this.camera.position.set(0, 1.45, 14.5);
   }
 
   _initScene() {
@@ -287,7 +287,7 @@ export class ChristmasScene {
 
   _initControls() {
     this.controls = new OrbitControls(this.camera, this.canvas);
-    this.controls.target.set(0, 0.35, 0);
+    this.controls.target.set(0, 0.58, 0);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.055;
     this.controls.enablePan = false;
@@ -360,14 +360,14 @@ export class ChristmasScene {
 
   _updateResponsiveCamera() {
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    const targetDist = aspect < 0.72 ? 17.5 : aspect < 1.0 ? 15.6 : 13.6;
+    const targetDist = aspect < 0.72 ? 18.2 : aspect < 1.0 ? 16.2 : 14.4;
     const currentDir = this.camera.position.clone().sub(this.controls.target);
     const len = currentDir.length();
     if (len > 0.01 && Math.abs(len - targetDist) > 1.8) {
       currentDir.normalize().multiplyScalar(targetDist);
       this.camera.position.copy(this.controls.target).add(currentDir);
     }
-    this.controls.target.set(0, aspect < 0.75 ? 0.1 : 0.35, 0);
+    this.controls.target.set(0, aspect < 0.75 ? 0.3 : 0.58, 0);
   }
 
   setTheme(theme) {

@@ -110,16 +110,16 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     vColor = mix(aScatterColor, aColor, ease);
     vColor = mix(vColor, vec3(1.0, 0.96, 0.86), vBoost * 0.4);
 
-    // Keep foliage alpha balanced so overlapping needles keep rich color without white-out
+    // Balanced luminance: vivid pine layers, bright garland ribbon, jewel ornaments
     float baseAlpha;
     if (aKind < 0.5) {
-      baseAlpha = 0.36 + twinkle * 0.18;
+      baseAlpha = 0.54 + twinkle * 0.22;
     } else if (aKind < 1.5) {
-      baseAlpha = 0.56 + twinkle * 0.24;
+      baseAlpha = 0.76 + twinkle * 0.24;
     } else if (aKind < 3.5) {
-      baseAlpha = 0.78 + twinkle * 0.2;
+      baseAlpha = 0.9 + twinkle * 0.1;
     } else {
-      baseAlpha = 0.24 + twinkle * 0.16;
+      baseAlpha = 0.42 + twinkle * 0.2;
     }
     vAlpha = clamp(baseAlpha + vBoost * 0.25, 0.0, 1.0);
 
@@ -128,9 +128,9 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
 
     float sizeScale = 1.0 + twinkle * (aKind > 1.5 ? 0.28 : 0.14) + vBoost * 0.45;
     float scatterBoost = mix(1.22, 1.0, ease);
-    float projected = aSize * sizeScale * scatterBoost * uPixelRatio * (185.0 / max(-mvPosition.z, 1.6));
-    float maxPt = aKind > 1.5 && aKind < 3.5 ? 36.0 : 24.0;
-    gl_PointSize = clamp(projected, 1.35, maxPt);
+    float projected = aSize * sizeScale * scatterBoost * uPixelRatio * (195.0 / max(-mvPosition.z, 1.6));
+    float maxPt = aKind > 1.5 && aKind < 3.5 ? 40.0 : 28.0;
+    gl_PointSize = clamp(projected, 1.45, maxPt);
   }
 `;
 
@@ -155,13 +155,13 @@ export const TREE_FRAGMENT_SHADER = /* glsl */ `
     vec3 finalCol = vColor;
 
     if (vKind < 0.5) {
-      // Crisp pine needles: tight luminous dot, preserves emerald/aurora/rose hues
-      intensity = q4 * 0.88 + q2 * 0.14;
+      // Crisp pine needles: luminous saturated dot, preserves emerald/aurora/rose hues
+      intensity = q4 * 0.95 + q2 * 0.28;
       finalCol = mix(vColor, vec3(1.0), clamp(vBoost * 0.22, 0.0, 0.35));
     } else if (vKind < 3.5) {
       // Garland ribbon, jewel ornaments & 3D star: glowing core + 4-point diffraction flare
       float core = q4 * q2;
-      float halo = q2 * 0.34;
+      float halo = q2 * 0.46;
       float ax = max(0.0, 1.0 - abs(uv.x) * 2.1);
       float ay = max(0.0, 1.0 - abs(uv.y) * 2.1);
       float sy = max(0.0, 1.0 - abs(uv.y) * 8.5);

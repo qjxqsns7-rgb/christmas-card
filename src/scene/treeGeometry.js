@@ -144,7 +144,7 @@ export function createTreeParticleData(theme) {
       aux = radialFrac / 0.58;
     }
 
-    const size = tag === 2 ? 0.14 + rand() * 0.1 : 0.11 + rand() * 0.09;
+    const size = tag === 2 ? 0.16 + rand() * 0.11 : 0.13 + rand() * 0.1;
     pushParticle({
       x,
       y,
@@ -197,7 +197,7 @@ export function createTreeParticleData(theme) {
       x,
       y,
       z,
-      size: isDust ? 0.11 + rand() * 0.09 : 0.2 + rand() * 0.11,
+      size: isDust ? 0.13 + rand() * 0.1 : 0.24 + rand() * 0.12,
       kind: 1,
       order: 0.08 + h * 0.85,
       tag: 4,
@@ -337,7 +337,7 @@ export function createTreeParticleData(theme) {
       x,
       y,
       z,
-      size: 0.16 + rand() * 0.18,
+      size: 0.19 + rand() * 0.2,
       kind: 4,
       order: 0.01 + Math.min(r / 5.5, 1.0) * 0.08,
       tag: rand() < 0.42 ? 9 : 8,
