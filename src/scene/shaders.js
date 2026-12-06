@@ -33,42 +33,54 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     float t = clamp(uAssemble * 1.42 - aOrder * 0.42, 0.0, 1.0);
     float ease = t * t * (3.0 - 2.0 * t);
 
-    // Swirling galaxy motion when scattered
-    vec3 scatter = aScatterPos;
-    float galaxySpin = uTime * (0.065 + (1.0 - aOrder) * 0.035);
-    scatter.xz = rot2(galaxySpin) * scatter.xz;
-    scatter.y += sin(uTime * 0.55 + aPhase) * 0.14;
+    vec3 pos;
+    if (ease >= 0.999) {
+      pos = position;
+      if (aKind > 2.5 && aKind < 3.5) {
+        vec3 starCenter = vec3(0.0, 4.92, 0.0);
+        vec3 rel = pos - starCenter;
+        rel.xz = rot2(uTime * 0.26) * rel.xz;
+        pos = starCenter + rel;
+      } else if (aKind < 3.5) {
+        float heightFactor = clamp((pos.y + 4.0) / 8.8, 0.0, 1.0);
+        pos.x += sin(uTime * 0.58 + pos.y * 0.65 + aPhase * 0.4) * 0.042 * heightFactor;
+        pos.z += cos(uTime * 0.5 + pos.y * 0.55 + aPhase * 0.4) * 0.042 * heightFactor;
+      }
+    } else if (ease <= 0.001) {
+      pos = aScatterPos;
+      float galaxySpin = uTime * (0.065 + (1.0 - aOrder) * 0.035);
+      pos.xz = rot2(galaxySpin) * pos.xz;
+      pos.y += sin(uTime * 0.55 + aPhase) * 0.14;
+    } else {
+      vec3 scatter = aScatterPos;
+      float galaxySpin = uTime * (0.065 + (1.0 - aOrder) * 0.035);
+      scatter.xz = rot2(galaxySpin) * scatter.xz;
+      scatter.y += sin(uTime * 0.55 + aPhase) * 0.14;
 
-    // Target tree position with subtle breathing & crown star rotation
-    vec3 target = position;
-    if (aKind > 2.5 && aKind < 3.5) {
-      // Crown star spins serenely around apex
-      vec3 starCenter = vec3(0.0, 4.92, 0.0);
-      vec3 rel = target - starCenter;
-      rel.xz = rot2(uTime * 0.26) * rel.xz;
-      target = starCenter + rel;
-    } else if (aKind < 3.5) {
-      // Gentle winter breeze sway higher up the tree
-      float heightFactor = clamp((target.y + 4.0) / 8.8, 0.0, 1.0);
-      float swayX = sin(uTime * 0.58 + target.y * 0.65 + aPhase * 0.4) * 0.042 * heightFactor;
-      float swayZ = cos(uTime * 0.5 + target.y * 0.55 + aPhase * 0.4) * 0.042 * heightFactor;
-      target.x += swayX;
-      target.z += swayZ;
+      vec3 target = position;
+      if (aKind > 2.5 && aKind < 3.5) {
+        vec3 starCenter = vec3(0.0, 4.92, 0.0);
+        vec3 rel = target - starCenter;
+        rel.xz = rot2(uTime * 0.26) * rel.xz;
+        target = starCenter + rel;
+      }
+
+      float arc = sin(ease * 3.14159265);
+      pos = mix(scatter, target, ease);
+      pos.xz = rot2(arc * (1.15 - aOrder * 0.45)) * pos.xz;
+      pos.y += arc * 0.45;
     }
 
-    // Helical transit arc while morphing between galaxy and tree
-    float arc = sin(ease * 3.14159265);
-    vec3 pos = mix(scatter, target, ease);
-    pos.xz = rot2(arc * (1.15 - aOrder * 0.45)) * pos.xz;
-    pos.y += arc * 0.45;
-
     // Wish wave sweeping upward from base to crown star
-    float waveDist = abs(aOrder - uWaveProgress);
-    float wave = exp(-waveDist * waveDist * 110.0) * ease;
-    if (wave > 0.001) {
-      vec2 radial = length(pos.xz) > 0.001 ? normalize(pos.xz) : vec2(0.0);
-      pos.xz += radial * wave * 0.24;
-      pos.y += wave * 0.12;
+    float wave = 0.0;
+    if (uWaveProgress > -0.45 && uWaveProgress < 1.45) {
+      float waveDist = abs(aOrder - uWaveProgress);
+      wave = exp(-waveDist * waveDist * 110.0) * ease;
+      if (wave > 0.001) {
+        vec2 radial = length(pos.xz) > 0.001 ? normalize(pos.xz) : vec2(0.0);
+        pos.xz += radial * wave * 0.22;
+        pos.y += wave * 0.1;
+      }
     }
 
     // Interactive cursor/touch stardust ripple
@@ -76,11 +88,11 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     if (uMouseActive > 0.001) {
       vec3 diff = pos - uMouse3D;
       float dist = length(diff);
-      float influence = (1.0 - smoothstep(0.0, 2.35, dist)) * uMouseActive;
+      float influence = (1.0 - smoothstep(0.0, 2.2, dist)) * uMouseActive;
       if (influence > 0.001) {
         vec3 pushDir = dist > 0.001 ? normalize(diff) : vec3(0.0, 1.0, 0.0);
         vec3 swirlDir = vec3(-pushDir.z, 0.35, pushDir.x);
-        pos += (pushDir * 0.48 + swirlDir * 0.42) * influence;
+        pos += (pushDir * 0.45 + swirlDir * 0.38) * influence;
         hoverGlow = influence;
       }
     }
@@ -89,37 +101,35 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     float speed = aKind > 1.5 ? 1.35 : (aKind > 0.5 ? 1.05 : 0.78);
     float twinkle = 0.5 + 0.5 * sin(uTime * speed + aPhase);
     if (aKind > 0.5 && aKind < 1.5) {
-      // Traveling ribbon light pulse
       float ribbonPulse = 0.5 + 0.5 * sin(aOrder * 24.0 - uTime * 1.55);
-      twinkle = mix(twinkle, 1.0, ribbonPulse * 0.68);
+      twinkle = mix(twinkle, 1.0, ribbonPulse * 0.65);
     }
     vTwinkle = twinkle;
-    vBoost = clamp(wave * 1.15 + hoverGlow * 0.8, 0.0, 1.5);
+    vBoost = clamp(wave * 1.05 + hoverGlow * 0.75, 0.0, 1.35);
 
-    vec3 treeCol = aColor;
-    vColor = mix(aScatterColor, treeCol, ease);
-    vColor = mix(vColor, vec3(1.0, 0.96, 0.86), vBoost * 0.45);
+    vColor = mix(aScatterColor, aColor, ease);
+    vColor = mix(vColor, vec3(1.0, 0.96, 0.86), vBoost * 0.4);
 
-    float baseAlpha = 0.78;
+    // Keep foliage alpha balanced so overlapping needles keep rich color without white-out
+    float baseAlpha;
     if (aKind < 0.5) {
-      baseAlpha = 0.62 + twinkle * 0.26;
+      baseAlpha = 0.36 + twinkle * 0.18;
     } else if (aKind < 1.5) {
-      baseAlpha = 0.72 + twinkle * 0.28;
+      baseAlpha = 0.56 + twinkle * 0.24;
     } else if (aKind < 3.5) {
-      baseAlpha = 0.85 + twinkle * 0.15;
+      baseAlpha = 0.78 + twinkle * 0.2;
     } else {
-      // Soft ground pedestal mist
-      baseAlpha = 0.34 + twinkle * 0.22;
+      baseAlpha = 0.24 + twinkle * 0.16;
     }
-    vAlpha = clamp(baseAlpha + vBoost * 0.3, 0.0, 1.0);
+    vAlpha = clamp(baseAlpha + vBoost * 0.25, 0.0, 1.0);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float sizeScale = 1.0 + twinkle * (aKind > 1.5 ? 0.32 : 0.16) + vBoost * 0.55;
-    float scatterBoost = mix(1.18, 1.0, ease);
-    float projected = aSize * sizeScale * scatterBoost * uPixelRatio * (195.0 / max(-mvPosition.z, 1.6));
-    float maxPt = aKind > 4.5 ? 128.0 : 40.0;
+    float sizeScale = 1.0 + twinkle * (aKind > 1.5 ? 0.28 : 0.14) + vBoost * 0.45;
+    float scatterBoost = mix(1.22, 1.0, ease);
+    float projected = aSize * sizeScale * scatterBoost * uPixelRatio * (185.0 / max(-mvPosition.z, 1.6));
+    float maxPt = aKind > 1.5 && aKind < 3.5 ? 36.0 : 24.0;
     gl_PointSize = clamp(projected, 1.35, maxPt);
   }
 `;
@@ -141,29 +151,31 @@ export const TREE_FRAGMENT_SHADER = /* glsl */ `
     float q2 = q * q;
     float q4 = q2 * q2;
 
-    float core = q4 * q2;
-    float halo = q2 * 0.52;
-    float intensity = core + halo;
+    float intensity;
+    vec3 finalCol = vColor;
 
-    // 4-point diffraction star flare for ornaments, garland sparkles, and crown star
-    if (vKind >= 0.8 && vKind < 3.5) {
+    if (vKind < 0.5) {
+      // Crisp pine needles: tight luminous dot, preserves emerald/aurora/rose hues
+      intensity = q4 * 0.88 + q2 * 0.14;
+      finalCol = mix(vColor, vec3(1.0), clamp(vBoost * 0.22, 0.0, 0.35));
+    } else if (vKind < 3.5) {
+      // Garland ribbon, jewel ornaments & 3D star: glowing core + 4-point diffraction flare
+      float core = q4 * q2;
+      float halo = q2 * 0.34;
       float ax = max(0.0, 1.0 - abs(uv.x) * 2.1);
       float ay = max(0.0, 1.0 - abs(uv.y) * 2.1);
       float sy = max(0.0, 1.0 - abs(uv.y) * 8.5);
       float sx = max(0.0, 1.0 - abs(uv.x) * 8.5);
       float crossH = sy * sy * sy * ax * ax;
       float crossV = sx * sx * sx * ay * ay;
-      float flareStrength = (vKind >= 1.8 ? 0.95 : 0.44) * (0.45 + 0.55 * vTwinkle + vBoost * 0.5);
-      intensity += (crossH + crossV) * flareStrength;
-    } else if (vKind >= 4.5) {
-      // Soft volumetric atmospheric glow around spine and star crown
-      intensity = q4 * 0.24;
-    } else if (vKind >= 3.5) {
-      // Silky snow pedestal bokeh
-      intensity = q2 * q * 0.58;
+      float flareStrength = (vKind >= 1.8 ? 0.85 : 0.36) * (0.45 + 0.55 * vTwinkle + vBoost * 0.45);
+      intensity = core + halo + (crossH + crossV) * flareStrength;
+      finalCol = mix(vColor, vec3(1.0), clamp(core * 0.52 + vBoost * 0.25, 0.0, 0.72));
+    } else {
+      // Silky snow pedestal mist
+      intensity = q2 * q * 0.52;
     }
 
-    vec3 finalCol = mix(vColor, vec3(1.0), clamp(core * 0.58 + vBoost * 0.28, 0.0, 0.78));
     float alpha = clamp(intensity * vAlpha, 0.0, 1.0);
     gl_FragColor = vec4(finalCol, alpha);
   }
@@ -190,25 +202,22 @@ export const SNOW_VERTEX_SHADER = /* glsl */ `
 
     vec3 pos = position;
     if (aDepth >= 0.35) {
-      // Continuously wrap falling snow vertically
       float span = 19.0;
       pos.y = mod(pos.y - uTime * aSpeed + 5.2, span) - 5.2;
       pos.x += sin(uTime * 0.36 + aPhase) * aDrift;
       pos.z += cos(uTime * 0.31 + aPhase * 1.3) * aDrift;
 
-      // Gentle vertical fade near top/bottom bounds
       float fadeTop = 1.0 - smoothstep(10.5, 13.8, pos.y);
       float fadeBot = smoothstep(-5.2, -3.2, pos.y);
-      vAlpha = (0.38 + 0.45 * (0.5 + 0.5 * sin(uTime * 0.85 + aPhase))) * fadeTop * fadeBot;
+      vAlpha = (0.36 + 0.42 * (0.5 + 0.5 * sin(uTime * 0.85 + aPhase))) * fadeTop * fadeBot;
     } else {
-      // Distant background stars twinkle slowly
       vAlpha = 0.28 + 0.62 * (0.5 + 0.5 * sin(uTime * aSpeed * 0.6 + aPhase));
     }
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float projected = aSize * uPixelRatio * (185.0 / max(-mvPosition.z, 2.0));
-    gl_PointSize = clamp(projected, 1.1, 24.0);
+    float projected = aSize * uPixelRatio * (180.0 / max(-mvPosition.z, 2.0));
+    gl_PointSize = clamp(projected, 1.1, 18.0);
   }
 `;
 
@@ -246,8 +255,8 @@ export const FIREWORK_VERTEX_SHADER = /* glsl */ `
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float projected = aSize * uPixelRatio * (210.0 / max(-mvPosition.z, 1.6));
-    gl_PointSize = clamp(projected, 0.0, 42.0);
+    float projected = aSize * uPixelRatio * (205.0 / max(-mvPosition.z, 1.6));
+    gl_PointSize = clamp(projected, 0.0, 30.0);
   }
 `;
 

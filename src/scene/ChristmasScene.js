@@ -42,7 +42,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 class FireworkPool {
-  constructor(maxParticles = 960) {
+  constructor(maxParticles = 540) {
     this.max = maxParticles;
     this.positions = new Float32Array(maxParticles * 3);
     this.velocities = new Float32Array(maxParticles * 3);
@@ -190,6 +190,8 @@ export class ChristmasScene {
     this._fpsFrames = 0;
     this._fpsTime = 0;
     this._lowFpsAdjusted = false;
+    this.currentFps = 60;
+    this.onFpsSample = null;
     this.pendingTimers = [];
     this._assembleWaveTimer = null;
 
@@ -202,7 +204,9 @@ export class ChristmasScene {
   }
 
   _initRenderer() {
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const area = window.innerWidth * window.innerHeight;
+    const rawDpr = window.devicePixelRatio || 1;
+    this.pixelRatio = area > 1900000 ? 1.0 : Math.min(rawDpr, 1.25);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: false,
@@ -212,7 +216,7 @@ export class ChristmasScene {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.0;
 
     this.scene = new THREE.Scene();
 
@@ -277,7 +281,7 @@ export class ChristmasScene {
     this.scene.add(this.snowPoints);
 
     // 4. Celebratory Wish Fireworks Pool
-    this.fireworks = new FireworkPool(960);
+    this.fireworks = new FireworkPool(540);
     this.scene.add(this.fireworks.points);
   }
 
@@ -325,7 +329,8 @@ export class ChristmasScene {
       if (this.disposed) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const maxPr = this._lowFpsAdjusted ? 1.0 : 1.5;
+      const area = w * h;
+      const maxPr = this._lowFpsAdjusted ? 1.0 : (area > 1900000 ? 1.0 : 1.25);
       const pr = Math.min(window.devicePixelRatio || 1, maxPr);
 
       this.camera.aspect = w / Math.max(h, 1);
@@ -425,15 +430,15 @@ export class ChristmasScene {
       ...this.theme.ornaments.slice(0, 3),
     ];
 
-    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 140, 0.95);
+    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 105, 0.92);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 150, 1.0);
+        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 115, 0.96);
       }
     }, 360);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 170, 1.08);
+        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 130, 1.04);
       }
     }, 760);
   }
@@ -459,20 +464,22 @@ export class ChristmasScene {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
 
-    // Adaptive pixel-ratio guard: step down to 1.0 if device renders below 34 FPS
-    if (!this._lowFpsAdjusted && this.pixelRatio > 1.05) {
-      this._fpsFrames += 1;
-      this._fpsTime += dt;
-      if (this._fpsTime >= 1.5) {
-        const avgFps = this._fpsFrames / this._fpsTime;
-        if (avgFps < 34) {
-          this._lowFpsAdjusted = true;
-          this._applyPixelRatio(1.0);
-        } else {
-          this._fpsFrames = 0;
-          this._fpsTime = 0;
-        }
+    // Sample FPS every 0.8s & step down resolution automatically if FPS drops below 42
+    this._fpsFrames += 1;
+    this._fpsTime += dt;
+    if (this._fpsTime >= 0.8) {
+      const avgFps = this._fpsFrames / this._fpsTime;
+      this.currentFps = Math.round(avgFps);
+      if (this.onFpsSample) this.onFpsSample(this.currentFps, this.pixelRatio);
+      if (!this._lowFpsAdjusted && avgFps < 42 && this.pixelRatio > 1.0) {
+        this._lowFpsAdjusted = true;
+        this._applyPixelRatio(1.0);
+      } else if (avgFps < 28 && this.pixelRatio > 0.85) {
+        this._lowFpsAdjusted = true;
+        this._applyPixelRatio(0.85);
       }
+      this._fpsFrames = 0;
+      this._fpsTime = 0;
     }
 
     // Smooth time-based cubic ease-in-out morph interpolation
