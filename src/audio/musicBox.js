@@ -11,7 +11,7 @@ const NOTE_FREQ = {
 const MELODIES = [
   {
     name: 'We Wish You a Merry Christmas',
-    bpm: 136,
+    bpm: 100,
     notes: [
       ['D4', 1, 'G3'], ['G4', 1, 'G3'], ['G4', 0.5], ['A4', 0.5], ['G4', 0.5], ['Fs4', 0.5],
       ['E4', 1, 'C3'], ['E4', 1], ['E4', 1],
@@ -32,7 +32,7 @@ const MELODIES = [
   },
   {
     name: 'Silent Night',
-    bpm: 92,
+    bpm: 78,
     notes: [
       ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
       ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
@@ -182,7 +182,7 @@ export class MusicBoxPlayer {
     const now = this.ctx.currentTime + 0.03;
     const arpeggio = ['C5', 'E5', 'G5', 'B5', 'D6', 'G6'];
     arpeggio.forEach((n, idx) => {
-      this._playBell(NOTE_FREQ[n], now + idx * 0.09, 2.0, 0.18);
+      this._playBell(NOTE_FREQ[n], now + idx * 0.14, 2.2, 0.17);
     });
   }
 

@@ -16,6 +16,7 @@ export class AppUI {
     this.pureMode = false;
     this.cardCollapsed = false;
     this.toastTimer = null;
+    this.openTimers = [];
 
     this._cacheElements();
     this._renderPresets();
@@ -268,28 +269,42 @@ export class AppUI {
     }
   }
 
+  _clearOpenTimers() {
+    for (const id of this.openTimers) clearTimeout(id);
+    this.openTimers = [];
+  }
+
   openCard() {
     if (this.opened) return;
     this.opened = true;
+    this._clearOpenTimers();
     this.el.introOverlay.classList.add('is-hidden');
-    this.el.greetingCard.classList.remove('is-hidden-before-open');
-    this.el.bottomHint.classList.remove('is-hidden-before-open');
     this.el.morphBtnLabel.textContent = '星河散开';
     this.el.btnMorph.classList.remove('is-active');
 
     this.scene.assembleTree(true);
     this.musicBox.playBloomChime();
-    this.musicBox.start();
 
-    setTimeout(() => {
-      if (this.opened && this.scene && !this.scene.disposed) {
-        this.scene.triggerWishFireworks();
-      }
-    }, 950);
+    this.openTimers.push(
+      setTimeout(() => {
+        if (this.opened) this.musicBox.start();
+      }, 900),
+      setTimeout(() => {
+        if (!this.opened) return;
+        this.el.greetingCard.classList.remove('is-hidden-before-open');
+        this.el.bottomHint.classList.remove('is-hidden-before-open');
+      }, 1150),
+      setTimeout(() => {
+        if (this.opened && this.scene && !this.scene.disposed) {
+          this.scene.triggerWishFireworks();
+        }
+      }, 2750)
+    );
   }
 
   resetToUnwrapPreview() {
     this.opened = false;
+    this._clearOpenTimers();
     this.setPureMode(false);
     this.scene.assembleTree(false);
     this.el.introOverlay.classList.remove('is-hidden');

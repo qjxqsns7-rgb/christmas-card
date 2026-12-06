@@ -35,23 +35,23 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
 
     // Swirling galaxy motion when scattered
     vec3 scatter = aScatterPos;
-    float galaxySpin = uTime * (0.12 + (1.0 - aOrder) * 0.06);
+    float galaxySpin = uTime * (0.065 + (1.0 - aOrder) * 0.035);
     scatter.xz = rot2(galaxySpin) * scatter.xz;
-    scatter.y += sin(uTime * 0.8 + aPhase) * 0.16;
+    scatter.y += sin(uTime * 0.55 + aPhase) * 0.14;
 
     // Target tree position with subtle breathing & crown star rotation
     vec3 target = position;
     if (aKind > 2.5 && aKind < 3.5) {
-      // Crown star spins gently around apex
+      // Crown star spins serenely around apex
       vec3 starCenter = vec3(0.0, 4.92, 0.0);
       vec3 rel = target - starCenter;
-      rel.xz = rot2(uTime * 0.65) * rel.xz;
+      rel.xz = rot2(uTime * 0.26) * rel.xz;
       target = starCenter + rel;
     } else if (aKind < 3.5) {
-      // Subtle winter breeze sway higher up the tree
+      // Gentle winter breeze sway higher up the tree
       float heightFactor = clamp((target.y + 4.0) / 8.8, 0.0, 1.0);
-      float swayX = sin(uTime * 1.05 + target.y * 0.7 + aPhase * 0.4) * 0.045 * heightFactor;
-      float swayZ = cos(uTime * 0.9 + target.y * 0.6 + aPhase * 0.4) * 0.045 * heightFactor;
+      float swayX = sin(uTime * 0.58 + target.y * 0.65 + aPhase * 0.4) * 0.042 * heightFactor;
+      float swayZ = cos(uTime * 0.5 + target.y * 0.55 + aPhase * 0.4) * 0.042 * heightFactor;
       target.x += swayX;
       target.z += swayZ;
     }
@@ -86,12 +86,12 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
     }
 
     // Twinkle & light wave along ribbon/ornaments
-    float speed = aKind > 1.5 ? 2.6 : (aKind > 0.5 ? 2.1 : 1.45);
+    float speed = aKind > 1.5 ? 1.35 : (aKind > 0.5 ? 1.05 : 0.78);
     float twinkle = 0.5 + 0.5 * sin(uTime * speed + aPhase);
     if (aKind > 0.5 && aKind < 1.5) {
       // Traveling ribbon light pulse
-      float ribbonPulse = 0.5 + 0.5 * sin(aOrder * 26.0 - uTime * 3.2);
-      twinkle = mix(twinkle, 1.0, ribbonPulse * 0.72);
+      float ribbonPulse = 0.5 + 0.5 * sin(aOrder * 24.0 - uTime * 1.55);
+      twinkle = mix(twinkle, 1.0, ribbonPulse * 0.68);
     }
     vTwinkle = twinkle;
     vBoost = clamp(wave * 1.15 + hoverGlow * 0.8, 0.0, 1.5);
@@ -182,16 +182,16 @@ export const SNOW_VERTEX_SHADER = /* glsl */ `
       // Continuously wrap falling snow vertically
       float span = 19.0;
       pos.y = mod(pos.y - uTime * aSpeed + 5.2, span) - 5.2;
-      pos.x += sin(uTime * 0.55 + aPhase) * aDrift;
-      pos.z += cos(uTime * 0.48 + aPhase * 1.3) * aDrift;
+      pos.x += sin(uTime * 0.36 + aPhase) * aDrift;
+      pos.z += cos(uTime * 0.31 + aPhase * 1.3) * aDrift;
 
       // Gentle vertical fade near top/bottom bounds
       float fadeTop = 1.0 - smoothstep(10.5, 13.8, pos.y);
       float fadeBot = smoothstep(-5.2, -3.2, pos.y);
-      vAlpha = (0.38 + 0.45 * (0.5 + 0.5 * sin(uTime * 1.4 + aPhase))) * fadeTop * fadeBot;
+      vAlpha = (0.38 + 0.45 * (0.5 + 0.5 * sin(uTime * 0.85 + aPhase))) * fadeTop * fadeBot;
     } else {
       // Distant background stars twinkle slowly
-      vAlpha = 0.28 + 0.62 * (0.5 + 0.5 * sin(uTime * aSpeed + aPhase));
+      vAlpha = 0.28 + 0.62 * (0.5 + 0.5 * sin(uTime * aSpeed * 0.6 + aPhase));
     }
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);

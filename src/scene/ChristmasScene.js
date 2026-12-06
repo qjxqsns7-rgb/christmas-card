@@ -87,14 +87,14 @@ class FireworkPool {
 
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const speed = (1.6 + Math.pow(Math.random(), 0.65) * 3.1) * speedScale;
+      const speed = (1.15 + Math.pow(Math.random(), 0.7) * 2.25) * speedScale;
 
       this.positions[idx * 3] = origin.x;
       this.positions[idx * 3 + 1] = origin.y;
       this.positions[idx * 3 + 2] = origin.z;
 
       this.velocities[idx * 3] = Math.sin(phi) * Math.cos(theta) * speed;
-      this.velocities[idx * 3 + 1] = Math.cos(phi) * speed + 0.7;
+      this.velocities[idx * 3 + 1] = Math.cos(phi) * speed + 0.55;
       this.velocities[idx * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed;
 
       const c = colObjs[i % colObjs.length];
@@ -105,7 +105,7 @@ class FireworkPool {
       this.sizes[idx] = 0.16 + Math.random() * 0.18;
       this.alphas[idx] = 1.0;
       this.ages[idx] = 0.001;
-      this.lifetimes[idx] = 1.35 + Math.random() * 0.95;
+      this.lifetimes[idx] = 1.9 + Math.random() * 1.15;
     }
     this.activeCount = this.max;
   }
@@ -114,8 +114,8 @@ class FireworkPool {
     if (this.activeCount === 0) return;
 
     let anyAlive = false;
-    const drag = Math.pow(0.24, dt);
-    const gravity = 2.05 * dt;
+    const drag = Math.pow(0.32, dt);
+    const gravity = 1.32 * dt;
 
     for (let i = 0; i < this.max; i++) {
       const life = this.lifetimes[i];
@@ -172,7 +172,11 @@ export class ChristmasScene {
     this.state = {
       assembled: false,
       assembleProgress: 0.0, // 0 = Galaxy vortex, 1 = Christmas tree
-      targetAssemble: 0.0,
+      morphStart: 0.0,
+      morphTarget: 0.0,
+      morphElapsed: 0.0,
+      morphDuration: 3.2,
+      morphActive: false,
       waveProgress: -0.5,
       waveActive: false,
       mouseActive: 0.0,
@@ -185,6 +189,7 @@ export class ChristmasScene {
     this.interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     this.mouseWorld = new THREE.Vector3(0, 0.5, 0);
     this.pendingTimers = [];
+    this._assembleWaveTimer = null;
 
     this._initRenderer();
     this._initScene();
@@ -299,7 +304,7 @@ export class ChristmasScene {
     this.controls.dampingFactor = 0.055;
     this.controls.enablePan = false;
     this.controls.autoRotate = true;
-    this.controls.autoRotateSpeed = 0.52;
+    this.controls.autoRotateSpeed = 0.3;
     this.controls.minDistance = 6.2;
     this.controls.maxDistance = 21.0;
     this.controls.minPolarAngle = Math.PI * 0.16;
@@ -399,9 +404,19 @@ export class ChristmasScene {
 
   assembleTree(assembled = true) {
     this.state.assembled = assembled;
-    this.state.targetAssemble = assembled ? 1.0 : 0.0;
+    this.state.morphStart = this.state.assembleProgress;
+    this.state.morphTarget = assembled ? 1.0 : 0.0;
+    this.state.morphElapsed = 0.0;
+    this.state.morphDuration = assembled ? 3.2 : 2.6;
+    this.state.morphActive = true;
+    if (this._assembleWaveTimer) {
+      clearTimeout(this._assembleWaveTimer);
+      this._assembleWaveTimer = null;
+    }
     if (assembled) {
-      this._schedule(() => this.triggerWishWave(), 550);
+      this._assembleWaveTimer = setTimeout(() => {
+        if (this.state.assembled && !this.disposed) this.triggerWishWave();
+      }, 1850);
     }
   }
 
@@ -423,17 +438,17 @@ export class ChristmasScene {
       ...this.theme.ornaments.slice(0, 3),
     ];
 
-    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 210, 1.05);
+    this.fireworks.spawnBurst(new THREE.Vector3(-2.6, 4.9, -1.2), palette, 210, 0.95);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 230, 1.12);
+        this.fireworks.spawnBurst(new THREE.Vector3(2.8, 5.4, -0.8), palette, 230, 1.0);
       }
-    }, 220);
+    }, 360);
     this._schedule(() => {
       if (!this.disposed) {
-        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 260, 1.2);
+        this.fireworks.spawnBurst(new THREE.Vector3(0.15, 6.2, -1.8), palette, 260, 1.08);
       }
-    }, 460);
+    }, 760);
   }
 
   _schedule(fn, delayMs) {
@@ -459,17 +474,28 @@ export class ChristmasScene {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
 
-    // Smooth morph interpolation
-    const morphDiff = this.state.targetAssemble - this.state.assembleProgress;
-    if (Math.abs(morphDiff) > 0.0005) {
-      this.state.assembleProgress += morphDiff * Math.min(1, dt * 1.45);
-    } else {
-      this.state.assembleProgress = this.state.targetAssemble;
+    // Smooth time-based cubic ease-in-out morph interpolation
+    if (this.state.morphActive) {
+      this.state.morphElapsed += dt;
+      const rawT = Math.min(1.0, this.state.morphElapsed / this.state.morphDuration);
+      const ease =
+        rawT < 0.5
+          ? 4.0 * rawT * rawT * rawT
+          : 1.0 - Math.pow(-2.0 * rawT + 2.0, 3.0) / 2.0;
+      this.state.assembleProgress = THREE.MathUtils.lerp(
+        this.state.morphStart,
+        this.state.morphTarget,
+        ease
+      );
+      if (rawT >= 1.0) {
+        this.state.morphActive = false;
+        this.state.assembleProgress = this.state.morphTarget;
+      }
     }
 
     // Wish wave sweep
     if (this.state.waveActive) {
-      this.state.waveProgress += dt * 0.72;
+      this.state.waveProgress += dt * 0.42;
       if (this.state.waveProgress > 1.45) {
         this.state.waveActive = false;
         this.state.waveProgress = -0.5;
@@ -477,7 +503,7 @@ export class ChristmasScene {
     }
 
     // Mouse ripple damping
-    this.state.mouseActive += (this.state.targetMouseActive - this.state.mouseActive) * Math.min(1, dt * 7.0);
+    this.state.mouseActive += (this.state.targetMouseActive - this.state.mouseActive) * Math.min(1, dt * 6.0);
     if (this.state.mouseActive > 0.01) {
       this._updateInteractionPlane();
     }
@@ -491,7 +517,8 @@ export class ChristmasScene {
     this.snowMat.uniforms.uTime.value = elapsed;
     this.fireworks.update(dt);
 
-    this.controls.update();
+    // Pass dt so autoRotate speed stays consistent on 120Hz/144Hz/240Hz displays
+    this.controls.update(dt);
     this.composer.render();
   };
 
@@ -609,6 +636,7 @@ export class ChristmasScene {
     this.disposed = true;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     for (const id of this.pendingTimers) clearTimeout(id);
+    if (this._assembleWaveTimer) clearTimeout(this._assembleWaveTimer);
     if (this._resumeRotateTimer) clearTimeout(this._resumeRotateTimer);
 
     window.removeEventListener('resize', this._onResize);

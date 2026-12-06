@@ -497,8 +497,8 @@ export function createSnowAndStarsGeometry(theme) {
     colors[i * 3 + 2] = tmp.b;
 
     sizes[i] = 0.14 + Math.pow(rand(), 1.6) * 0.28;
-    speeds[i] = 0.48 + rand() * 0.88;
-    drifts[i] = 0.18 + rand() * 0.45;
+    speeds[i] = 0.24 + rand() * 0.42;
+    drifts[i] = 0.18 + rand() * 0.42;
     phases[i] = rand() * Math.PI * 2;
     depths[i] = 0.85;
   }
